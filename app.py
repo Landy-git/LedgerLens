@@ -23,10 +23,13 @@ def _extract_one(name: str, data: bytes) -> dict:
     item["elapsed"] = time.time() - started
     return item
 
-st.set_page_config(page_title="LedgerLens · 票据识别", page_icon="🧾", layout="wide")
+st.set_page_config(page_title="LedgerLens · Receipt Extraction", page_icon="🧾", layout="wide")
 
 st.title("🧾 LedgerLens")
-st.caption("Read any receipt. Fill the ledger. 一次可上传多个发票、收据或账单的图片 / PDF，逐个提取为结构化 JSON。")
+st.caption(
+    "Read any receipt. Fill the ledger. Upload multiple invoice, receipt, or bill images / PDFs "
+    "and extract each one into structured JSON."
+)
 
 with st.sidebar:
     st.header("Impact")
@@ -40,13 +43,16 @@ with st.sidebar:
     )
 
 uploaded_files = st.file_uploader(
-    "上传票据文件（可多选）",
+    "Upload receipt files (multiple allowed)",
     type=["png", "jpg", "jpeg", "webp", "pdf"],
     accept_multiple_files=True,
 )
 
 if not uploaded_files:
-    st.info("支持 PNG、JPG、WebP、PDF，可一次选择多个文件，单个文件建议不超过 10 MB。")
+    st.info(
+        "Supports PNG, JPG, WebP, and PDF. Select multiple files at once; "
+        "keep each file under 10 MB."
+    )
     st.stop()
 
 files = [(item.name, item.getvalue()) for item in uploaded_files]
@@ -64,7 +70,7 @@ if st.session_state.get("digest") != digest:
     st.session_state["digest"] = digest
 
 previewed = files[:9]
-with st.expander(f"文件预览（共 {len(files)} 个文件）", expanded=len(files) == 1):
+with st.expander(f"File preview ({len(files)} files)", expanded=len(files) == 1):
     columns = st.columns(min(len(previewed), 3))
     for index, (name, data) in enumerate(previewed):
         with columns[index % 3]:
@@ -72,20 +78,23 @@ with st.expander(f"文件预览（共 {len(files)} 个文件）", expanded=len(f
             if name.lower().endswith(".pdf"):
                 preview = render_pdf_preview(data)
                 if preview:
-                    st.image(preview, caption="第 1 页", width="stretch")
+                    st.image(preview, caption="Page 1", width="stretch")
                 else:
-                    st.caption("（无法生成预览）")
+                    st.caption("(Preview unavailable)")
             else:
                 st.image(data, width="stretch")
             st.caption(f"{len(data) / 1024:.1f} KB")
     if len(files) > len(previewed):
-        st.caption(f"仅预览前 {len(previewed)} 个文件，其余 {len(files) - len(previewed)} 个照常识别。")
+        st.caption(
+            f"Only the first {len(previewed)} files are previewed; "
+            f"the remaining {len(files) - len(previewed)} will still be processed."
+        )
 
-start_button = st.button(f"开始识别（{len(files)} 个文件）", type="primary", width="stretch")
+start_button = st.button(f"Start extraction ({len(files)} files)", type="primary", width="stretch")
 
 if start_button:
     results: list[dict | None] = [None] * len(files)
-    progress = st.progress(0.0, text="准备识别…")
+    progress = st.progress(0.0, text="Preparing…")
     total_started = time.time()
     workers = min(MAX_CONCURRENCY, len(files))
     with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -101,7 +110,7 @@ if start_button:
                 item = {"filename": files[index][0], "error": str(exc), "elapsed": 0.0}
             results[index] = item
             progress.progress(
-                done / len(files), text=f"已完成 {done}/{len(files)}：{item['filename']}"
+                done / len(files), text=f"Done {done}/{len(files)}: {item['filename']}"
             )
     progress.empty()
     st.session_state["results"] = results
@@ -114,18 +123,18 @@ if results is None:
 succeeded = [item for item in results if "error" not in item]
 failed = [item for item in results if "error" in item]
 st.success(
-    f"识别完成：成功 {len(succeeded)} 个，失败 {len(failed)} 个，"
-    f"总耗时 {st.session_state.get('total_elapsed', 0.0):.2f} 秒。"
+    f"Extraction complete: {len(succeeded)} succeeded, {len(failed)} failed, "
+    f"total {st.session_state.get('total_elapsed', 0.0):.2f}s."
 )
 
 if failed:
-    with st.expander(f"识别失败的文件（{len(failed)} 个）", expanded=True):
+    with st.expander(f"Files that failed ({len(failed)})", expanded=True):
         for item in failed:
-            st.error(f"{item['filename']}：{item['error']}")
+            st.error(f"{item['filename']}: {item['error']}")
 
 if len(succeeded) > 1:
     st.download_button(
-        f"下载全部结果（{len(succeeded)} 个 JSON）",
+        f"Download all results ({len(succeeded)} JSON files)",
         data=json.dumps([item["result"] for item in succeeded], ensure_ascii=False, indent=2),
         file_name="tickets.json",
         mime="application/json",
@@ -144,15 +153,15 @@ if succeeded:
     tabs = st.tabs(labels)
     for index, (tab, item) in enumerate(zip(tabs, succeeded)):
         with tab:
-            st.caption(f"{item['filename']} · 识别耗时 {item['elapsed']:.2f} 秒")
+            st.caption(f"{item['filename']} · extracted in {item['elapsed']:.2f}s")
             st.json(item["result"])
             st.download_button(
-                "下载 JSON",
+                "Download JSON",
                 data=json.dumps(item["result"], ensure_ascii=False, indent=2),
                 file_name=f"{Path(item['filename']).stem}.json",
                 mime="application/json",
                 key=f"download-{index}",
             )
             if item["result"].get("raw_text"):
-                with st.expander("票据原文转写"):
+                with st.expander("Receipt transcription (raw text)"):
                     st.text(item["result"]["raw_text"])

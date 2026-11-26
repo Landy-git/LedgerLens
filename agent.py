@@ -36,36 +36,36 @@ VISION_JSON_MODE = os.getenv("VISION_JSON_MODE", "").strip().lower() in {"1", "t
 # PDF pages with fewer extracted characters are treated as scans and rendered to images
 MIN_TEXT_CHARS = 30
 
-SYSTEM_PROMPT = """你是一名严谨的财务票据信息提取助手。请读取用户提供的票据（图片，或 PDF 中抽取的文本），整理成一个 JSON 对象。
+SYSTEM_PROMPT = """You are a meticulous financial receipt information extraction assistant. Read the receipt provided by the user (an image, or text extracted from a PDF) and organize it into a single JSON object.
 
-规则：
-1. 只输出一个 JSON 对象，不要输出 Markdown 代码块、解释或任何其他文字。
-2. 严格按下方字段输出；票据上没有的信息填 null，不要猜测或编造。
-3. 金额一律输出纯数字（不带千分位逗号、货币符号或单位），单位为元。
-4. 日期统一为 YYYY-MM-DD；无法确定完整日期时填 null。
-5. category 只能从以下选项中选择：餐饮、交通、住宿、办公、通讯、服务、货物、其他。
-6. bill_type 只能从以下选项中选择：增值税专用发票、增值税普通发票、电子发票、收据、行程单、账单、其他。
-7. items 为明细行数组（最多 30 行），没有明细则输出 []。每行包含 name、quantity、unit_price、amount、tax_rate。
-8. raw_text 为票据内容逐行忠实转写，保留抬头、项目、金额、税号、日期等关键信息；不要添加票据上不存在的内容。
-9. 若输入包含多页且属于同一张票据，请合并各页信息后输出。
+Rules:
+1. Output only one JSON object. Do not output Markdown code fences, explanations, or any other text.
+2. Strictly follow the fields below. If a piece of information is not present on the receipt, set it to null. Do not guess or fabricate.
+3. Amounts must be plain numbers (no thousands separators, currency symbols, or units), in the receipt's base currency unit.
+4. Dates must use YYYY-MM-DD. If the full date cannot be determined, use null.
+5. category must be one of: Meals, Transport, Accommodation, Office, Telecom, Services, Goods, Other.
+6. bill_type must be one of: VAT Special Invoice, VAT General Invoice, E-Invoice, Receipt, Travel Itinerary, Statement, Other.
+7. items is an array of line items (at most 30 rows); output [] when there are no line items. Each row has name, quantity, unit_price, amount, tax_rate.
+8. raw_text is a faithful line-by-line transcription of the receipt content, preserving headings, line items, amounts, tax IDs, dates and other key information. Do not add anything that is not on the receipt.
+9. If the input contains multiple pages that belong to the same receipt, merge the information across pages into one output.
 
-输出字段（键名固定）：
-- bill_type：票据类型
-- invoice_code：发票代码
-- invoice_number：发票号码
-- issue_date：开票日期
-- seller_name：销售方/供应商名称
-- seller_tax_id：销售方纳税人识别号
-- buyer_name：购买方名称
-- buyer_tax_id：购买方纳税人识别号
-- amount_total：价税合计（含税总额）
-- amount_excl_tax：不含税金额
-- tax_amount：税额
-- currency：币种代码，如 CNY；无法判断填 null
-- category：费用类别
-- items：明细行数组
-- remarks：备注或其他有用信息
-- raw_text：票据全文转写"""
+Output fields (fixed keys):
+- bill_type: receipt type
+- invoice_code: invoice code
+- invoice_number: invoice number
+- issue_date: issue date
+- seller_name: seller/vendor name
+- seller_tax_id: seller tax ID
+- buyer_name: buyer name
+- buyer_tax_id: buyer tax ID
+- amount_total: total amount (tax inclusive)
+- amount_excl_tax: amount excluding tax
+- tax_amount: tax amount
+- currency: currency code, e.g. CNY; null if it cannot be determined
+- category: expense category
+- items: line items array
+- remarks: remarks or other useful information
+- raw_text: full receipt transcription"""
 
 
 def _as_number(value: object) -> float | None:
@@ -83,11 +83,11 @@ def _as_number(value: object) -> float | None:
 
 
 class TicketItem(BaseModel):
-    name: str | None = Field(None, description="项目名称")
-    quantity: float | None = Field(None, description="数量")
-    unit_price: float | None = Field(None, description="单价")
-    amount: float | None = Field(None, description="金额")
-    tax_rate: str | None = Field(None, description="税率，如 13%")
+    name: str | None = Field(None, description="Line item name")
+    quantity: float | None = Field(None, description="Quantity")
+    unit_price: float | None = Field(None, description="Unit price")
+    amount: float | None = Field(None, description="Amount")
+    tax_rate: str | None = Field(None, description="Tax rate, e.g. 13%")
 
     @field_validator("quantity", "unit_price", "amount", mode="before")
     @classmethod
@@ -104,22 +104,22 @@ class TicketItem(BaseModel):
 
 
 class TicketData(BaseModel):
-    bill_type: str | None = Field(None, description="票据类型")
-    invoice_code: str | None = Field(None, description="发票代码")
-    invoice_number: str | None = Field(None, description="发票号码")
-    issue_date: str | None = Field(None, description="开票日期 YYYY-MM-DD")
-    seller_name: str | None = Field(None, description="销售方名称")
-    seller_tax_id: str | None = Field(None, description="销售方纳税人识别号")
-    buyer_name: str | None = Field(None, description="购买方名称")
-    buyer_tax_id: str | None = Field(None, description="购买方纳税人识别号")
-    amount_total: float | None = Field(None, description="价税合计")
-    amount_excl_tax: float | None = Field(None, description="不含税金额")
-    tax_amount: float | None = Field(None, description="税额")
-    currency: str | None = Field(None, description="币种")
-    category: str | None = Field(None, description="费用类别")
-    items: list[TicketItem] = Field(default_factory=list, description="明细行")
-    remarks: str | None = Field(None, description="备注")
-    raw_text: str | None = Field(None, description="票据全文转写")
+    bill_type: str | None = Field(None, description="Receipt type")
+    invoice_code: str | None = Field(None, description="Invoice code")
+    invoice_number: str | None = Field(None, description="Invoice number")
+    issue_date: str | None = Field(None, description="Issue date YYYY-MM-DD")
+    seller_name: str | None = Field(None, description="Seller name")
+    seller_tax_id: str | None = Field(None, description="Seller tax ID")
+    buyer_name: str | None = Field(None, description="Buyer name")
+    buyer_tax_id: str | None = Field(None, description="Buyer tax ID")
+    amount_total: float | None = Field(None, description="Total amount (tax inclusive)")
+    amount_excl_tax: float | None = Field(None, description="Amount excluding tax")
+    tax_amount: float | None = Field(None, description="Tax amount")
+    currency: str | None = Field(None, description="Currency")
+    category: str | None = Field(None, description="Expense category")
+    items: list[TicketItem] = Field(default_factory=list, description="Line items")
+    remarks: str | None = Field(None, description="Remarks")
+    raw_text: str | None = Field(None, description="Full receipt transcription")
 
     @field_validator("amount_total", "amount_excl_tax", "tax_amount", mode="before")
     @classmethod
@@ -159,7 +159,8 @@ def _get_llm() -> ChatOpenAI:
     api_key = os.getenv("VISION_API_KEY") or os.getenv("DASHSCOPE_API_KEY")
     if not api_key:
         raise RuntimeError(
-            "未配置视觉模型 API Key。请在项目根目录创建 .env 并设置 VISION_API_KEY（参考 .env.example）。"
+            "Vision model API key is not configured. Create a .env file in the project root "
+            "and set VISION_API_KEY (see .env.example)."
         )
     extra: dict = {}
     if VISION_ENABLE_THINKING is not None:
@@ -191,7 +192,7 @@ def _image_data_url(data: bytes) -> str:
             buffer = io.BytesIO()
             rgb.save(buffer, format="JPEG", quality=85)
     except Exception as exc:
-        raise ValueError("无法读取图片，请确认文件是有效的 PNG/JPG 图片") from exc
+        raise ValueError("Unable to read the image. Make sure the file is a valid PNG/JPG image.") from exc
     encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
     return f"data:image/jpeg;base64,{encoded}"
 
@@ -200,13 +201,13 @@ def _load_pdf_pages(file_bytes: bytes) -> tuple[list[dict], int]:
     try:
         document = pymupdf.open(stream=file_bytes, filetype="pdf")
     except Exception as exc:
-        raise ValueError("无法打开 PDF 文件，文件可能已损坏或加密") from exc
+        raise ValueError("Unable to open the PDF file; it may be corrupted or encrypted.") from exc
     try:
         if document.needs_pass:
-            raise ValueError("PDF 已加密，请先解除密码保护后再上传")
+            raise ValueError("The PDF is password-protected. Remove the password before uploading.")
         total = document.page_count
         if total == 0:
-            raise ValueError("PDF 中没有页面")
+            raise ValueError("The PDF contains no pages.")
 
         pages: list[dict] = []
         for index in range(min(total, MAX_PDF_PAGES)):
@@ -227,23 +228,23 @@ def _load_pdf_pages(file_bytes: bytes) -> tuple[list[dict], int]:
 def _load_pages(file_bytes: bytes, filename: str) -> tuple[list[dict], int]:
     suffix = Path(filename).suffix.lower()
     if not file_bytes:
-        raise ValueError("文件内容为空")
+        raise ValueError("The file is empty.")
     if suffix == ".pdf":
         return _load_pdf_pages(file_bytes)
     if suffix in IMAGE_SUFFIXES:
         return [{"page": 1, "type": "image", "data_url": _image_data_url(file_bytes)}], 1
-    raise ValueError(f"不支持的文件类型：{suffix or '未知'}，请上传 PNG/JPG/PDF")
+    raise ValueError(f"Unsupported file type: {suffix or 'unknown'}. Upload a PNG, JPG, or PDF.")
 
 
 def _build_messages(pages: list[dict], filename: str) -> list:
     content: list[dict] = [
-        {"type": "text", "text": f"文件名：{filename}。请识别以下票据内容，并按系统要求输出 JSON。"}
+        {"type": "text", "text": f"Filename: {filename}. Identify the receipt below and output JSON as required by the system prompt."}
     ]
     for page in pages:
         if page["type"] == "image":
             content.append({"type": "image_url", "image_url": {"url": page["data_url"]}})
         else:
-            content.append({"type": "text", "text": f"【第 {page['page']} 页文本】\n{page['text']}"})
+            content.append({"type": "text", "text": f"[Page {page['page']} text]\n{page['text']}"})
     return [SystemMessage(content=SYSTEM_PROMPT), HumanMessage(content=content)]
 
 
@@ -268,7 +269,7 @@ def _parse_model_json(text: str) -> dict:
     start = cleaned.find("{")
     end = cleaned.rfind("}")
     if start == -1 or end <= start:
-        raise ValueError("输出中没有找到 JSON 对象")
+        raise ValueError("No JSON object found in the output.")
     return json.loads(cleaned[start : end + 1])
 
 
@@ -286,13 +287,17 @@ def extract_ticket(file_bytes: bytes, filename: str) -> dict:
             reply = llm.invoke(messages)
         except APITimeoutError as exc:
             raise RuntimeError(
-                f"调用视觉模型超时（{VISION_TIMEOUT} 秒）。可在 .env 中调高 VISION_TIMEOUT，"
-                "或换用更快的模型（如 qwen3.8-flash）。"
+                f"Timed out calling the vision model ({VISION_TIMEOUT}s). Increase VISION_TIMEOUT in .env, "
+                "or switch to a faster model (e.g. qwen3.8-flash)."
             ) from exc
         except APIConnectionError as exc:
-            raise RuntimeError("无法连接视觉模型服务，请检查网络和 VISION_BASE_URL 配置。") from exc
+            raise RuntimeError(
+                "Unable to reach the vision model service. Check your network and VISION_BASE_URL configuration."
+            ) from exc
         except APIStatusError as exc:
-            raise RuntimeError(f"视觉模型接口返回错误（HTTP {exc.status_code}）：{exc.message}") from exc
+            raise RuntimeError(
+                f"The vision model API returned an error (HTTP {exc.status_code}): {exc.message}"
+            ) from exc
         text = _message_text(reply)
         finish_reason = reply.response_metadata.get("finish_reason")
         last_output, last_finish_reason = text, finish_reason
@@ -302,15 +307,17 @@ def extract_ticket(file_bytes: bytes, filename: str) -> dict:
             last_error = exc
             if finish_reason == "length":
                 raise ValueError(
-                    f"模型输出被截断：MAX_OUTPUT_TOKENS={MAX_OUTPUT_TOKENS} 被思考过程或正文耗尽，"
-                    "没有拿到完整的 JSON。请在 .env 中调高 MAX_OUTPUT_TOKENS（例如 8192）后重试。"
+                    f"Model output was truncated: MAX_OUTPUT_TOKENS={MAX_OUTPUT_TOKENS} was exhausted by "
+                    "reasoning and/or the response, so no complete JSON was returned. "
+                    "Increase MAX_OUTPUT_TOKENS in .env (e.g. 8192) and retry."
                 ) from exc
             reason = str(exc).splitlines()[0][:300]
             messages = messages + [
                 AIMessage(content=text),
                 HumanMessage(
-                    content=f"上面的输出无法作为合法的票据 JSON 使用：{reason}。"
-                    "请只输出一个 JSON 对象，键名与字段要求一致，不要代码块或解释。"
+                    content=f"The output above cannot be used as valid receipt JSON: {reason}. "
+                    "Output only a single JSON object with the required keys and field formats, "
+                    "without code fences or explanations."
                 ),
             ]
             continue
@@ -325,8 +332,8 @@ def extract_ticket(file_bytes: bytes, filename: str) -> dict:
         return result
 
     raise ValueError(
-        f"模型输出无法解析为合法 JSON：{last_error}"
-        f"（finish_reason={last_finish_reason}，输出预览：{last_output[:200]!r}）"
+        f"Model output could not be parsed as valid JSON: {last_error} "
+        f"(finish_reason={last_finish_reason}, output preview: {last_output[:200]!r})"
     )
 
 

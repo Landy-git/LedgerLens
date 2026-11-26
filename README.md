@@ -60,7 +60,7 @@ Each file returns one JSON object:
 
 ```json
 {
-  "bill_type": "增值税普通发票",
+  "bill_type": "VAT General Invoice",
   "invoice_code": "031002100311",
   "invoice_number": "12345678",
   "issue_date": "2026-10-29",
@@ -72,7 +72,7 @@ Each file returns one JSON object:
   "amount_excl_tax": 100.0,
   "tax_amount": 6.0,
   "currency": "CNY",
-  "category": "餐饮",
+  "category": "Meals",
   "items": [
     {
       "name": "Business meal",
